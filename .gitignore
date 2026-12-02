@@ -60,3 +60,5 @@ empty_labels_test.jpg
 
 # Ultralytics cache
 *.cache
+
+web/exports/

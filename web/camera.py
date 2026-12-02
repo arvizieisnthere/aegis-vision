@@ -6,6 +6,8 @@ import sys
 import torch
 from pathlib import Path
 from urllib.parse import urlparse
+from web import recorder
+from web.recorder import SegmentRecorder
 
 from ultralytics import YOLO
 from cv2_enumerate_cameras import enumerate_cameras
@@ -115,8 +117,15 @@ class CameraWorker:
 
     def _process(self):
         previous = time.perf_counter()
+        recorder = None
+
 
         try:
+            try:
+                recorder = SegmentRecorder(self.slot)
+            except Exception as exc:
+                print(f"Recorder initialization error: {exc}")
+
             while self.running:
                 ok, image = self.capture.read()
                 if not ok:
@@ -137,6 +146,19 @@ class CameraWorker:
 
                 annotated = prediction[0].plot()
                 face_count = len(prediction[0].boxes)
+
+                if recorder is not None:
+                    try:
+                        recorder.write(annotated)
+                    except Exception as exc:
+                        print(f"Recording error: {exc}")
+
+                    try:
+                        recorder.close()
+                    except Exception as close_error:
+                        print(f"Recording close error: {close_error}")
+
+                    recorder = None
 
                 now = time.perf_counter()
                 fps = 1 / max(now - previous, 0.000001)
@@ -160,6 +182,12 @@ class CameraWorker:
                 self.error = str(exc)
 
         finally:
+            if recorder is not None:
+                try:
+                    recorder.close()
+                except Exception as exc:
+                    print(f"Recording save error: {exc}")
+            
             if self.capture is not None:
                 self.capture.release()
                 self.capture = None
