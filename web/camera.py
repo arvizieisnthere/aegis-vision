@@ -4,6 +4,7 @@ import time
 import threading
 import sys
 import torch
+from web.face_validator import FaceValidator
 from pathlib import Path
 from urllib.parse import urlparse
 from web import recorder
@@ -125,7 +126,7 @@ class CameraWorker:
                 recorder = SegmentRecorder(self.slot)
             except Exception as exc:
                 print(f"Recorder initialization error: {exc}")
-
+            validator = FaceValidator()
             while self.running:
                 ok, image = self.capture.read()
                 if not ok:
@@ -144,8 +145,10 @@ class CameraWorker:
                         verbose=False
                     )
 
-                annotated = prediction[0].plot()
-                face_count = len(prediction[0].boxes)
+                annotated, face_count = validator.process(
+                    image,
+                    prediction[0]
+                )
 
                 if recorder is not None:
                     try:
